@@ -37,7 +37,7 @@ GoQueue is a lightweight, interface-driven queue library that makes it easy to a
 ## Features
 
 - ✅ **Interface-Based Handlers** - Type-safe message handlers with dependency injection
-- ✅ **Multiple Backends** - In-memory (dev/test) and Redis (production)
+- ✅ **Multiple Backends** - In-memory (dev/test), Redis, and RabbitMQ (production)
 - ✅ **Concurrent Workers** - Process messages in parallel with configurable workers
 - ✅ **Automatic Retry** - Exponential backoff with configurable retry attempts
 - ✅ **Dead Letter Queue** - Handle permanently failed messages
@@ -55,6 +55,7 @@ go get github.com/openframebox/goqueue
 
 - Go 1.21 or higher
 - Redis 5.0+ (optional, for Redis backend)
+- RabbitMQ 3.8+ (optional, for RabbitMQ backend)
 
 ## Quick Start
 
@@ -168,6 +169,82 @@ if err := backend.Ping(ctx); err != nil {
 - Horizontal scaling
 - Production-ready reliability
 
+### RabbitMQ Backend
+
+Enterprise-grade message queue with advanced features.
+
+```go
+backend, err := goqueue.NewRabbitMQBackend(
+    "amqp://guest:guest@localhost:5672/",
+    goqueue.WithRabbitMQDurableQueues(true),
+    goqueue.WithRabbitMQPersistence(true),
+    goqueue.WithRabbitMQPrefetch(10, 0),
+    goqueue.WithRabbitMQPriority(10),
+    goqueue.WithRabbitMQDLX("goqueue.dlx", "dead-letter-queue"),
+)
+if err != nil {
+    log.Fatal(err)
+}
+
+// Test connection
+if err := backend.Ping(context.Background()); err != nil {
+    log.Fatal(err)
+}
+```
+
+**Features:**
+- Native Dead Letter Exchange (DLX) support
+- Message persistence and durability
+- Priority queues
+- QoS and prefetch control
+- TLS/SSL support
+- Virtual host isolation
+- Connection pooling
+- Horizontal scaling
+
+**Configuration Options:**
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `WithRabbitMQAuth(user, pass)` | Set username and password | - |
+| `WithRabbitMQHost(host, port)` | Set host and port | localhost:5672 |
+| `WithRabbitMQVHost(vhost)` | Set virtual host | / |
+| `WithRabbitMQTLS(cert, key, ca)` | Enable TLS with certificates | Disabled |
+| `WithRabbitMQTLSConfig(config)` | Custom TLS configuration | Disabled |
+| `WithRabbitMQMaxChannels(n)` | Channel pool size | 100 |
+| `WithRabbitMQDurableQueues(bool)` | Persist queues across restarts | true |
+| `WithRabbitMQPersistence(bool)` | Persist messages to disk | true |
+| `WithRabbitMQPrefetch(count, size)` | QoS settings for load balancing | 1, 0 |
+| `WithRabbitMQPriority(max)` | Enable priority queues (1-255) | Disabled |
+| `WithRabbitMQDLX(exchange, queue)` | Configure Dead Letter Exchange | Enabled |
+
+**TLS Example:**
+
+```go
+backend, err := goqueue.NewRabbitMQBackend(
+    "amqps://user:pass@rabbitmq.example.com:5671/",
+    goqueue.WithRabbitMQTLS(
+        "/path/to/client-cert.pem",
+        "/path/to/client-key.pem",
+        "/path/to/ca-cert.pem",
+    ),
+)
+```
+
+**Connection Components Example:**
+
+```go
+// Build connection from components instead of URL
+backend, err := goqueue.NewRabbitMQBackend(
+    "",
+    goqueue.WithRabbitMQHost("rabbitmq.example.com", 5672),
+    goqueue.WithRabbitMQAuth("myuser", "mypassword"),
+    goqueue.WithRabbitMQVHost("/production"),
+    goqueue.WithRabbitMQDurableQueues(true),
+    goqueue.WithRabbitMQPrefetch(20, 0),
+)
+```
+
 ## Configuration
 
 Configure GoQueue behavior with functional options:
@@ -197,6 +274,7 @@ See the [`examples/`](examples/) directory for complete working examples:
 - **[Basic](examples/basic/main.go)** - Simple pub/sub with in-memory backend
 - **[Advanced](examples/advanced/main.go)** - Retry, DLQ, concurrent workers
 - **[Redis](examples/redis/main.go)** - Redis backend usage
+- **[RabbitMQ](examples/rabbitmq/main.go)** - RabbitMQ backend with DLX and priority queues
 - **[Distributed](examples/redis-distributed/)** - Production architecture with separate publisher and worker services
 
 ### Running Examples
@@ -210,6 +288,9 @@ REDIS_ADDR=localhost:6379 go run examples/redis/main.go
 
 # With password
 REDIS_ADDR=localhost:6379 REDIS_PASSWORD=secret go run examples/redis/main.go
+
+# RabbitMQ example (requires RabbitMQ)
+go run examples/rabbitmq/main.go
 
 # Distributed example (run in separate terminals)
 cd examples/redis-distributed
@@ -367,10 +448,10 @@ GET goqueue:pending:message-id
 
 ## Roadmap
 
-- [ ] RabbitMQ backend
+- [x] RabbitMQ backend
+- [x] Message priority support (RabbitMQ)
 - [ ] AWS SQS backend
 - [ ] Kafka backend
-- [ ] Message priority support
 - [ ] Delayed/scheduled messages
 - [ ] Metrics and monitoring (Prometheus)
 - [ ] Message batching
